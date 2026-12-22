@@ -1,0 +1,678 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WORLD TABLE TENNIS</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #101a2d;
+    color: white;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    padding: 20px;
+}
+
+h1 {
+    color: #ffdc55;
+    font-size: 30px;
+}
+
+.subtitle {
+    color: #aab8ce;
+}
+
+.game {
+    max-width: 750px;
+    margin: auto;
+}
+
+.scoreboard {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin: 20px auto;
+}
+
+.score {
+    background: #263650;
+    border-radius: 12px;
+    padding: 15px;
+    width: 150px;
+}
+
+.score h2 {
+    margin: 5px;
+}
+
+.player-score {
+    color: #58a0ff;
+}
+
+.computer-score {
+    color: #ff7373;
+}
+
+#court {
+    width: 100%;
+    max-width: 660px;
+    height: auto;
+    background: #176e9a;
+    border: 5px solid white;
+    border-radius: 5px;
+    display: block;
+    margin: auto;
+}
+
+#message {
+    font-size: 20px;
+    font-weight: bold;
+    color: #ffdc55;
+    margin: 15px;
+    min-height: 28px;
+}
+
+#technique {
+    color: #64e6a2;
+    font-weight: bold;
+    min-height: 24px;
+}
+
+.timing-area {
+    max-width: 400px;
+    margin: 15px auto;
+}
+
+.timing-label {
+    margin-bottom: 8px;
+    color: #cbd6e6;
+}
+
+.timing-bar {
+    height: 16px;
+    background: #526078;
+    border-radius: 10px;
+    position: relative;
+    overflow: hidden;
+}
+
+.perfect-zone {
+    position: absolute;
+    left: 44%;
+    width: 12%;
+    height: 100%;
+    background: #39d98a;
+}
+
+.marker {
+    position: absolute;
+    top: -3px;
+    width: 7px;
+    height: 22px;
+    background: yellow;
+    border-radius: 5px;
+    transform: translateX(-50%);
+    left: 0;
+}
+
+.buttons {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin: 20px auto;
+}
+
+button {
+    border: none;
+    padding: 17px 25px;
+    border-radius: 12px;
+    color: white;
+    font-size: 17px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.15s;
+}
+
+button:active {
+    transform: scale(0.95);
+}
+
+.left {
+    background: #3479e5;
+}
+
+.right {
+    background: #db4f4f;
+}
+
+.restart {
+    background: #27a66b;
+    margin: 15px;
+}
+
+#server {
+    color: #b9c9dc;
+    margin: 15px;
+}
+
+#result {
+    font-size: 26px;
+    color: #ffdc55;
+    font-weight: bold;
+    margin: 15px;
+}
+
+@media (max-width: 500px) {
+    h1 {
+        font-size: 23px;
+    }
+
+    button {
+        padding: 14px 12px;
+        font-size: 14px;
+    }
+
+    .score {
+        width: 130px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="game">
+
+<h1>🏓 WORLD TABLE TENNIS</h1>
+<p class="subtitle">나만의 탁구 챔피언십</p>
+
+<div class="scoreboard">
+
+    <div class="score">
+        <h2 class="player-score">PLAYER</h2>
+        <h2 id="playerScore">0</h2>
+    </div>
+
+    <div class="score">
+        <h2 class="computer-score">COMPUTER</h2>
+        <h2 id="computerScore">0</h2>
+    </div>
+
+</div>
+
+<canvas id="court" width="660" height="430"></canvas>
+
+<div id="message">경기를 시작합니다!</div>
+<div id="technique"></div>
+
+<div class="timing-area">
+
+    <div class="timing-label">
+        🎯 타격 타이밍 게이지
+    </div>
+
+    <div class="timing-bar">
+        <div class="perfect-zone"></div>
+        <div class="marker" id="marker"></div>
+    </div>
+
+</div>
+
+<div class="buttons">
+
+    <button class="left" id="leftButton">
+        ← 백핸드
+    </button>
+
+    <button class="right" id="rightButton">
+        포핸드 →
+    </button>
+
+</div>
+
+<div id="server">SERVE : PLAYER</div>
+<div id="result"></div>
+
+<button class="restart" id="restartButton">
+    🔄 다시 시작
+</button>
+
+</div>
+
+<script>
+
+// ===========================
+// 1. 기본 설정
+// ===========================
+
+const canvas = document.getElementById("court");
+const ctx = canvas.getContext("2d");
+
+const W = 660;
+const H = 430;
+
+let playerScore = 0;
+let computerScore = 0;
+
+let ball = {
+    x: 330,
+    y: 50,
+    speed: 3,
+    targetX: 330
+};
+
+let state = "player";
+let gameOver = false;
+
+let message = "경기를 시작합니다!";
+let technique = "";
+
+let lastTime = 0;
+let serveNumber = 0;
+
+let rally = 0;
+let animationId = null;
+
+const PLAYER_Y = 365;
+const COMPUTER_Y = 65;
+
+// ===========================
+// 2. 화면 표시
+// ===========================
+
+function updateUI() {
+
+    document.getElementById("playerScore").textContent =
+        playerScore;
+
+    document.getElementById("computerScore").textContent =
+        computerScore;
+
+    document.getElementById("message").textContent =
+        message;
+
+    document.getElementById("technique").textContent =
+        technique;
+
+    document.getElementById("server").textContent =
+        "SERVE : " + getServer();
+
+}
+
+// ===========================
+// 3. 서브 교대
+// ===========================
+
+function getServer() {
+
+    let total = playerScore + computerScore;
+
+    if (playerScore >= 10 && computerScore >= 10) {
+        return total % 2 === 0 ? "PLAYER" : "COMPUTER";
+    }
+
+    return Math.floor(total / 2) % 2 === 0
+        ? "PLAYER"
+        : "COMPUTER";
+}
+
+// ===========================
+// 4. 공 초기화
+// ===========================
+
+function resetBall() {
+
+    ball.x = 330;
+    ball.y = 65;
+
+    ball.speed = 3;
+    ball.targetX = 330;
+
+    state = "player";
+
+    rally = 0;
+
+}
+
+// ===========================
+// 5. 점수 계산
+// ===========================
+
+function addPoint(winner) {
+
+    if (gameOver) return;
+
+    if (winner === "player") {
+
+        playerScore++;
+        message = "🏆 PLAYER 득점!";
+
+    } else {
+
+        computerScore++;
+        message = "COMPUTER 득점!";
+
+    }
+
+    // 11점제 및 듀스
+    if (
+        Math.max(playerScore, computerScore) >= 11 &&
+        Math.abs(playerScore - computerScore) >= 2
+    ) {
+
+        gameOver = true;
+
+        document.getElementById("result").textContent =
+            playerScore > computerScore
+                ? "🎉 당신의 승리!"
+                : "컴퓨터 승리! 다시 도전하세요!";
+
+        updateUI();
+        return;
+    }
+
+    technique = "";
+
+    resetBall();
+    updateUI();
+
+}
+
+// ===========================
+// 6. 플레이어 공격
+// ===========================
+
+function hit(direction) {
+
+    if (gameOver || state !== "player") return;
+
+    let distance = Math.abs(ball.y - PLAYER_Y);
+
+    if (distance > 38) {
+
+        message = "❌ 타이밍이 맞지 않아요!";
+        updateUI();
+        return;
+
+    }
+
+    if (distance <= 9) {
+
+        message = "🔥 PERFECT! 강력한 스매시!";
+        technique = "SMASH";
+        ball.speed = 7.5;
+
+    } else if (distance <= 23) {
+
+        message = "GOOD! 드라이브 성공!";
+        technique = direction === "left"
+            ? "BACKHAND DRIVE"
+            : "FOREHAND DRIVE";
+
+        ball.speed = 6;
+
+    } else {
+
+        message = "BLOCK! 안정적인 수비!";
+        technique = direction === "left"
+            ? "BACKHAND BLOCK"
+            : "FOREHAND BLOCK";
+
+        ball.speed = 4.5;
+
+    }
+
+    // 공격 방향
+    if (direction === "left") {
+        ball.targetX = 210 + Math.random() * 90;
+    } else {
+        ball.targetX = 360 + Math.random() * 90;
+    }
+
+    state = "computer";
+    rally++;
+
+    updateUI();
+
+}
+
+// ===========================
+// 7. 컴퓨터 공격
+// ===========================
+
+function computerHit() {
+
+    if (Math.random() < 0.12) {
+
+        addPoint("player");
+        return;
+
+    }
+
+    let skills = [
+        "FOREHAND DRIVE",
+        "BACKHAND DRIVE",
+        "TOPSPIN",
+        "BLOCK"
+    ];
+
+    technique = skills[
+        Math.floor(Math.random() * skills.length)
+    ];
+
+    message = "상대방이 공격했습니다!";
+
+    ball.targetX = 100 + Math.random() * 460;
+
+    ball.speed = 4 + Math.random() * 2;
+
+    state = "player";
+
+    updateUI();
+
+}
+
+// ===========================
+// 8. 게임 재시작
+// ===========================
+
+function restart() {
+
+    playerScore = 0;
+    computerScore = 0;
+
+    gameOver = false;
+
+    message = "경기를 시작합니다!";
+    technique = "";
+
+    document.getElementById("result").textContent = "";
+
+    resetBall();
+    updateUI();
+
+}
+
+// ===========================
+// 9. 탁구대 그리기
+// ===========================
+
+function drawCourt() {
+
+    ctx.clearRect(0, 0, W, H);
+
+    // 탁구대
+    ctx.fillStyle = "#176e9a";
+    ctx.fillRect(0, 0, W, H);
+
+    // 테두리
+    ctx.strokeStyle = "white";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, W - 4, H - 4);
+
+    // 중앙선
+    ctx.beginPath();
+    ctx.moveTo(330, 0);
+    ctx.lineTo(330, H);
+    ctx.strokeStyle = "rgba(255,255,255,0.5)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 네트
+    ctx.fillStyle = "#e9edf5";
+    ctx.fillRect(0, 212, W, 6);
+
+    // 네트 기둥
+    ctx.fillStyle = "#222";
+    ctx.fillRect(0, 205, 7, 20);
+    ctx.fillRect(W - 7, 205, 7, 20);
+
+    // 타격 구역
+    ctx.strokeStyle = "#ffdc55";
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.moveTo(0, PLAYER_Y);
+    ctx.lineTo(W, PLAYER_Y);
+    ctx.stroke();
+
+    // 선수
+    ctx.fillStyle = "#3479e5";
+    ctx.beginPath();
+    ctx.arc(330, 45, 19, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#db4f4f";
+    ctx.beginPath();
+    ctx.arc(330, 390, 19, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 선수 이름
+    ctx.fillStyle = "white";
+    ctx.font = "15px Arial";
+    ctx.textAlign = "center";
+
+    ctx.fillText("COMPUTER", 330, 85);
+    ctx.fillText("PLAYER", 330, 420);
+
+    // 공
+    ctx.fillStyle = "#fff5a5";
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, 9, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#e7bd40";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+}
+
+// ===========================
+// 10. 공 이동
+// ===========================
+
+function updateBall(delta) {
+
+    if (gameOver) return;
+
+    const movement = delta / 16.67;
+
+    if (state === "player") {
+
+        ball.y += ball.speed * movement;
+
+        ball.x +=
+            (ball.targetX - ball.x) * 0.025 * movement;
+
+        // 플레이어가 놓친 경우
+        if (ball.y > PLAYER_Y + 38) {
+
+            addPoint("computer");
+
+        }
+
+    } else if (state === "computer") {
+
+        ball.y -= ball.speed * movement;
+
+        ball.x +=
+            (ball.targetX - ball.x) * 0.025 * movement;
+
+        if (ball.y <= COMPUTER_Y) {
+
+            computerHit();
+
+        }
+
+    }
+
+}
+
+// ===========================
+// 11. 타이밍 게이지
+// ===========================
+
+function updateTiming() {
+
+    let marker = document.getElementById("marker");
+
+    let position = ((ball.y - 300) / 100) * 100;
+
+    position = Math.max(0, Math.min(100, position));
+
+    marker.style.left = position + "%";
+
+}
+
+// ===========================
+// 12. 메인 게임 반복
+// ===========================
+
+function gameLoop(timestamp) {
+
+    let delta = lastTime
+        ? Math.min(timestamp - lastTime, 50)
+        : 16.67;
+
+    lastTime = timestamp;
+
+    updateBall(delta);
+    updateTiming();
+
+    drawCourt();
+
+    animationId = requestAnimationFrame(gameLoop);
+
+}
+
+// ===========================
+// 13. 버튼 연결
+// ===========================
+
+document.getElementById("leftButton")
+    .addEventListener("click", () => hit("left"));
+
+document.getElementById("rightButton")
+    .addEventListener("click", () => hit("right"));
+
+document.getElementById("restartButton")
+    .addEventListener("click", restart);
+
+// 게임 시작
+resetBall();
+updateUI();
+
+animationId = requestAnimationFrame(gameLoop);
+
+</script>
+
+</body>
+</html>
+
